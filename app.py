@@ -2,7 +2,9 @@ import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
 import streamlit as st
-from streamlit_gsheets import GSheetsConnection 
+from streamlit_gsheets import GSheetsConnection
+from urllib.parse import urlencode
+from html import escape 
 
 # browser tab title and full-width layout
 st.set_page_config(
@@ -516,6 +518,117 @@ def render_position(position, filtered):
         else:
             st.info("No players match the selected filters.")
 
+def player_profile_link(player_id, player_name):
+    """Create a player profile link without changing text styling."""
+
+    query = urlencode({"player_id": str(player_id)})
+    url = f"player-profiles?{query}"
+
+    return (
+        f'<a href="{escape(url, quote=True)}" '
+        f'target="_self" '
+        f'title="View Player Profile" '
+        f'style="color: inherit; '
+        f'text-decoration: none; '
+        f'font-weight: inherit; '
+        f'cursor: pointer;">'
+        f'{escape(str(player_name))}</a>'
+    )
+
+def render_linked_table(styled_table, height=None):
+    """Display a styled table with clickable player names."""
+
+    max_height = (
+        f"max-height: {height}px;"
+        if height is not None
+        else ""
+    )
+
+    html_table = styled_table.hide(axis="index").to_html()
+
+    st.html(
+        f"""
+        <style>
+            .linked-player-table {{
+                width: 100%;
+                overflow: auto;
+                {max_height}
+                border: 1px solid #29313C;
+                border-radius: 8px;
+            }}
+
+            .linked-player-table table {{
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 14px;
+                margin: 0;
+            }}
+
+            .linked-player-table th {{
+                position: sticky;
+                top: 0;
+                background-color: #1C212B;
+                color: #CBD5E1;
+                z-index: 1;
+                font-weight: 500;
+            }}
+
+            .linked-player-table th,
+            .linked-player-table td {{
+                padding: 9px 12px;
+                border-bottom: 1px solid #29313C;
+                white-space: nowrap;
+                text-align: left;
+            }}
+
+            .linked-player-table a,
+            .linked-player-table a:visited {{
+                color: inherit !important;
+                text-decoration: none !important;
+                font-weight: inherit;
+                cursor: pointer;
+            }}
+
+            .linked-player-table a:hover {{
+                text-decoration: underline !important;
+            }}
+
+            .linked-player-table tr:hover td {{
+                background-color: rgba(148, 163, 184, 0.06);
+            }}
+        </style>
+
+        <div class="linked-player-table">
+            {html_table}
+        </div>
+        """
+    )
+
+def render_linked_chart(fig, key):
+    """Open a player's profile when their chart bar is selected."""
+
+    event = st.plotly_chart(
+        fig,
+        width="stretch",
+        key=key,
+        on_select="rerun",
+        selection_mode="points"
+    )
+
+    if event.selection.points:
+        point = event.selection.points[0]
+        customdata = point.get("customdata")
+
+        if customdata is not None:
+            player_id = (
+                customdata[0]
+                if isinstance(customdata, (list, tuple))
+                else customdata
+            )
+
+            st.session_state["linked_player_id"] = str(player_id)
+            st.switch_page(PLAYER_PROFILES_PAGE)
+
 def render_leaderboard(filtered):
     """Biggest improvements and declines for the Index page filters."""
 
@@ -611,6 +724,7 @@ def render_leaderboard(filtered):
                 return "color: #F87171; font-weight: bold"
             return "color: #94A3B8"
 
+        
         styled_data = display_data.style.map(
             style_change,
             subset=[change_label]
@@ -631,12 +745,14 @@ def render_leaderboard(filtered):
             key="leaderboard_table",
         )
 
-        # clicking a name opens that player's profile page
+        # Clicking a name opens that player's profile page
         selected_cells = table_event.selection.cells
         if selected_cells:
             row, column = selected_cells[0]
             if column == "Player":
-                st.session_state["profile_player"] = display_data.iloc[row]["Player"]
+                st.session_state["linked_player_id"] = str(
+                    ranked.iloc[row]["id"]
+                )
                 st.switch_page(PLAYER_PROFILES_PAGE)
 
     st.divider()
@@ -739,7 +855,7 @@ def render_leaderboard(filtered):
                             font-size: 24px;
                             font-weight: 700;
                         ">
-                            {top_player["name"]}
+                            {player_profile_link(top_player["id"], top_player["name"])}
                         </div>
                         <div style="
                             color: #B5C7BB;
@@ -789,6 +905,7 @@ def render_leaderboard(filtered):
         fig.add_trace(go.Bar(
             x=chart_data["Change"],
             y=chart_data["Ranked Player"],
+            customdata=chart_data[["id"]].astype(str).to_numpy(),
             orientation="h",
             marker_color=bar_color,
             text=chart_data["Change"].apply(
@@ -813,7 +930,12 @@ def render_leaderboard(filtered):
             showlegend=False,
         )
 
-        st.plotly_chart(fig, use_container_width=True)
+        fig.update_layout(clickmode="event+select")
+
+        render_linked_chart(
+            fig,
+            key="top_10_player_profile_chart"
+        )
 
     st.divider()
     st.subheader("Compare Two Players")
@@ -894,7 +1016,10 @@ def render_leaderboard(filtered):
                     "Change"
                 ],
                 "Player 1": [
-                    player_1["name"],
+                    player_profile_link(
+                        player_1["id"],
+                        player_1["name"]
+                    ),
                     player_1["position"],
                     player_1["prev_team"],
                     player_1["team"],
@@ -904,7 +1029,10 @@ def render_leaderboard(filtered):
                     f"{player_1_change:+.{decimals}f}"
                 ],
                 "Player 2": [
-                    player_2["name"],
+                    player_profile_link(
+                        player_2["id"],
+                        player_2["name"]
+                    ),
                     player_2["position"],
                     player_2["prev_team"],
                     player_2["team"],
@@ -916,10 +1044,9 @@ def render_leaderboard(filtered):
             })
 
             st.markdown("#### Player Comparison")
-            st.dataframe(
-                comparison_table,
-                hide_index=True,
-                width="stretch"
+
+            render_linked_table(
+                comparison_table.style
             )
 
                         # Before-and-after player comparison chart
@@ -1011,13 +1138,23 @@ def render_leaderboard(filtered):
             )
 
             fig_compare.update_traces(
+                customdata=[
+                    [str(player_1["id"])],
+                    [str(player_2["id"])]
+                ]
+            )
+
+            fig_compare.update_layout(
+                clickmode="event+select"
+            )
+            fig_compare.update_traces(
                 textfont=dict(size=14),
                 cliponaxis=False
             )
 
-            st.plotly_chart(
+            render_linked_chart(
                 fig_compare,
-                width="stretch"
+                key="comparison_player_profile_chart"
             )
 
             # Dynamic player comparison insight
@@ -1110,6 +1247,13 @@ def render_leaderboard(filtered):
             "Change"
         ]
 
+        seasonal_table["Player"] = [
+            player_profile_link(player_id, name)
+            for player_id, name in zip(
+                seasonal_winners["id"],
+                seasonal_winners["name"]
+            )
+        ]
         # Highlight the strongest improvement
         highest_change = seasonal_table["Change"].max()
 
@@ -1131,12 +1275,7 @@ def render_leaderboard(filtered):
             })
         )
 
-        st.dataframe(
-            styled_seasonal,
-            hide_index=True,
-            width="stretch",
-            row_height=42
-        )
+        render_linked_table(styled_seasonal)
 
         # Create a chart with player names and seasons
         chart_data = seasonal_winners.copy()
@@ -1169,12 +1308,12 @@ def render_leaderboard(filtered):
             textfont=dict(size=16, color="#F8FAFC"),
             cliponaxis=False,
             customdata=chart_data[
-                ["name", "prev_team", "team", "season"]
-            ].to_numpy(),
+                ["id", "name", "prev_team", "team", "season"]
+            ].astype(str).to_numpy(),
             hovertemplate=(
-                "<b>%{customdata[0]}</b><br>"
-                "%{customdata[1]} → %{customdata[2]}<br>"
-                "Season: %{customdata[3]}<br>"
+                "<b>%{customdata[1]}</b><br>"
+                "%{customdata[2]} → %{customdata[3]}<br>"
+                "Season: %{customdata[4]}<br>"
                 "Improvement: %{y:+.3f}"
                 "<extra></extra>"
             )
@@ -1206,9 +1345,12 @@ def render_leaderboard(filtered):
 
         fig_season = apply_chart_style(fig_season)
 
-        st.plotly_chart(
+        fig_season.update_layout(
+            clickmode="event+select"
+        )
+
+        render_linked_chart(
             fig_season,
-            width="stretch",
             key="seasonal_winners_chart"
         )
 
@@ -1534,17 +1676,51 @@ Hover over a state to see detailed metrics, including:
     st.write("Search for a player to view their detailed stats, personal information, and performance trends.")
 
     # Dropdown for Player Selection
-    player_names = sorted(pairs["name"].dropna().unique())
-    # preselect the player clicked on the index page
-    clicked_player = st.session_state.pop("profile_player", None)
-    if clicked_player in player_names:
-        st.session_state["profile_player_select"] = clicked_player
-    player_name = st.selectbox(
-        "Select Player Name", options=player_names, key="profile_player_select"
+    profile_players = (
+        pairs[["id", "name"]]
+        .dropna()
+        .drop_duplicates(subset=["id"])
+        .sort_values("name")
+        .copy()
     )
 
+    profile_players["id"] = profile_players["id"].astype(str)
+
+    player_options = profile_players["id"].tolist()
+
+    player_labels = dict(
+        zip(profile_players["id"], profile_players["name"])
+    )
+
+    # Read the player ID from the profile URL
+    requested_player = st.session_state.pop(
+        "linked_player_id",
+        st.query_params.get("player_id", "")
+    )
+
+    if requested_player:
+        st.query_params["player_id"] = requested_player
+
+    default_index = (
+        player_options.index(requested_player)
+        if requested_player in player_options
+        else 0
+    )
+
+    player_id_selected = st.selectbox(
+        "Select Player Name",
+        options=player_options,
+        format_func=lambda player_id: player_labels[player_id],
+        index=default_index,
+        key=f"profile_player_{requested_player}"
+    )
+
+    player_name = player_labels.get(player_id_selected)
+
     if player_name:
-        player_data = pairs[pairs["name"] == player_name].copy()
+        player_data = pairs[
+            pairs["id"].astype(str) == player_id_selected
+        ].copy()
 
         if not player_data.empty:
             player_id = str(player_data["id"].iloc[0])
