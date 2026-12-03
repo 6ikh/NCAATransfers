@@ -620,12 +620,24 @@ def render_leaderboard(filtered):
             change_label: f"{{:+.{decimals}f}}",
         })
 
-        st.dataframe(
+        st.caption("Click on a player's name to open their profile.")
+        table_event = st.dataframe(
             styled_data,
             hide_index=True,
             width="stretch",
-            height=TEN_ROW_HEIGHT
+            height=TEN_ROW_HEIGHT,
+            on_select="rerun",
+            selection_mode="single-cell",
+            key="leaderboard_table",
         )
+
+        # clicking a name opens that player's profile page
+        selected_cells = table_event.selection.cells
+        if selected_cells:
+            row, column = selected_cells[0]
+            if column == "Player":
+                st.session_state["profile_player"] = display_data.iloc[row]["Player"]
+                st.switch_page(PLAYER_PROFILES_PAGE)
 
     st.divider()
 
@@ -1523,7 +1535,13 @@ Hover over a state to see detailed metrics, including:
 
     # Dropdown for Player Selection
     player_names = sorted(pairs["name"].dropna().unique())
-    player_name = st.selectbox("Select Player Name", options=player_names, index=0)
+    # preselect the player clicked on the index page
+    clicked_player = st.session_state.pop("profile_player", None)
+    if clicked_player in player_names:
+        st.session_state["profile_player_select"] = clicked_player
+    player_name = st.selectbox(
+        "Select Player Name", options=player_names, key="profile_player_select"
+    )
 
     if player_name:
         player_data = pairs[pairs["name"] == player_name].copy()
@@ -1611,13 +1629,15 @@ Hover over a state to see detailed metrics, including:
         else:
             st.warning(f"No data available for {player_name}.")
 
-# New site menu
+# storinng the player profile page as a variable so the index table can switch to it
+PLAYER_PROFILES_PAGE = st.Page(player_profiles, title="Player Profiles", url_path="player-profiles")
+
 page = st.navigation(
     [
         st.Page(metrics_page, title="Metrics", url_path="metrics", default=True),
         st.Page(index_page, title="Index", url_path="index"),
         st.Page(glossary_page, title="Glossary", url_path="glossary"),
-        st.Page(player_profiles, title="Player Profiles", url_path="player-profiles"),
+        PLAYER_PROFILES_PAGE,
 
     ],
     position="top",
