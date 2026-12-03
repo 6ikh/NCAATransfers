@@ -1687,10 +1687,10 @@ def player_profiles():
     st.write(""" This choropleth map visualizes NCAA transfer activity by player home state from 2021 to 2025. The color intensity represents the total number of transfers originating from each state. 
 Hover over a state to see detailed metrics, including:
 - **Total Transfers**: The total number of players transferring from the state.
-- **NP → P Transfers**: Transfers from non-Power 5 to Power 5 schools.
-- **P → NP Transfers**: Transfers from Power 5 to non-Power 5 schools.
-- **P → P Transfers**: Transfers between Power 5 schools.
-- **Avg Adj. PPA Change**: The average change in adjusted PPA (Points Per Attempt) for players transferring from the state.
+- **NP → P Transfers**: Transfers from non-Power 4 to Power 4 schools.
+- **P → NP Transfers**: Transfers from Power 4 to non-Power 4 schools.
+- **P → P Transfers**: Transfers between Power 4 schools.
+- **Avg Adj. PPA Change**: The average change in adjusted PPA (Projected Points Added ) for players transferring from the state.
 - **Top Position**: The most common position of transferring players from the state.
 """)
 
