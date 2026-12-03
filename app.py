@@ -1455,12 +1455,30 @@ def player_profiles():
         top_position=("position", lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A"),
     ).reset_index()
 
+    state_names = {
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas",
+    "CA": "California", "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware",
+    "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia", "HI": "Hawaii",
+    "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa",
+    "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine",
+    "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota",
+    "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska",
+    "NV": "Nevada", "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico",
+    "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio",
+    "OK": "Oklahoma", "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island",
+    "SC": "South Carolina", "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas",
+    "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
+    "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
+}
+
+    state_data["state_name"] = state_data["state"].map(state_names)
+
     fig_map = px.choropleth(
         state_data,
         locations="state",
         locationmode="USA-states",
         color="total_transfers",
-        hover_name="state",
+        hover_name="state_name",
         hover_data={
             "total_transfers": True,
             "np_to_p_transfers": True,
@@ -1474,8 +1492,31 @@ def player_profiles():
         title="NCAA Transfer Volume by Player Home State (2021–2025)",
         color_continuous_scale="Viridis",
     )
+    # Overlay state initials on the map
+    fig_map.add_scattergeo(
+        locationmode="USA-states",
+        locations=state_data["state"],  # Use state abbreviations from the DataFrame
+        text=state_data["state"],  # State initials
+        mode="text",  # Only display text
+        textfont=dict(
+            size=10,  # Adjust font size
+            color="white",  # Adjust font color for visibility
+        ),
+        hoverinfo="skip",  # Disable hover for the text layer
+        showlegend=False,  # Hide legend for the text layer
+)
     fig_map = apply_chart_style(fig_map)
     st.plotly_chart(fig_map, use_container_width=True)
+
+    st.write(""" This choropleth map visualizes NCAA transfer activity by player home state from 2021 to 2025. The color intensity represents the total number of transfers originating from each state. 
+Hover over a state to see detailed metrics, including:
+- **Total Transfers**: The total number of players transferring from the state.
+- **NP → P Transfers**: Transfers from non-Power 5 to Power 5 schools.
+- **P → NP Transfers**: Transfers from Power 5 to non-Power 5 schools.
+- **P → P Transfers**: Transfers between Power 5 schools.
+- **Avg Adj. PPA Change**: The average change in adjusted PPA (Points Per Attempt) for players transferring from the state.
+- **Top Position**: The most common position of transferring players from the state.
+""")
 
     st.header("Player Profiles")
     st.write("Search for a player to view their detailed stats, personal information, and performance trends.")
