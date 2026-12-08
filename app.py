@@ -1834,8 +1834,8 @@ page = st.navigation(
     [
         st.Page(metrics_page, title="Metrics", url_path="metrics", default=True),
         st.Page(index_page, title="Index", url_path="index"),
-        st.Page(glossary_page, title="Glossary", url_path="glossary"),
         PLAYER_PROFILES_PAGE,
+        st.Page(glossary_page, title="Glossary", url_path="glossary")
 
     ],
     position="top",
