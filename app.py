@@ -433,7 +433,11 @@ def biggest_transfer_by_season(data, stat):
 
 st.title("NCAA Football Transfer Portal")
 
-pairs = load_transfers()
+try:
+    pairs = load_transfers()
+except Exception:
+    st.error("Unable to load transfer data. Please try again later.")
+    st.stop()
 
 
 def render_position(position, filtered):
