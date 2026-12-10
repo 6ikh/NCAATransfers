@@ -184,10 +184,17 @@ def slope_chart(data, stat, stat_name, decimals):
 
         # One trace per group
         # None between players breaks the line so each player gets their own segment
-        xs, ys, text = [], [], []
+        xs, ys, text, player_ids = [], [], [], []
+        
         for _, row in group.iterrows():
             xs += ["Before", "After", None]
             ys += [row[f"{stat}_before"], row[stat], None]
+            
+            player_ids += [
+                [str(row["id"])],
+                [str(row["id"])],
+                [None]
+            ]
 
             # hovering over a players name shows their individual stats and teams
 
@@ -204,6 +211,7 @@ def slope_chart(data, stat, stat_name, decimals):
             line=dict(color=color, width=1), marker=dict(size=5, color=color),
             opacity=0.3 if len(data) > 40 else 0.7,
             hovertext=text, hoverinfo="text",
+            customdata=player_ids,
         ))
 
     #  gray line for the group average
@@ -229,6 +237,7 @@ def slope_chart(data, stat, stat_name, decimals):
         yaxis=dict(title=dict(text=stat_name, standoff=12), automargin=True, gridcolor="rgba(128,128,128,0.2)", zeroline=False),
         legend=dict(orientation="h", y=1.06, x=0, font=dict(size=15)),
         hovermode="closest",
+        clickmode="event+select",
     )
     fig = apply_chart_style(fig)
 
@@ -391,7 +400,11 @@ def biggest_transfer_by_season(data, stat):
 
 st.title("NCAA Football Transfer Portal")
 
-pairs = load_transfers()
+try:
+    pairs = load_transfers()
+except Exception:
+    st.error("Unable to load transfer data. Please try again later.")
+    st.stop()
 
 
 def render_position(position, filtered):
@@ -481,10 +494,23 @@ def render_position(position, filtered):
 
     with chart_area:
         if fig is not None:
-            st.plotly_chart(fig, width="stretch", key=f"chart_{position}")
+            if chart_type == "Before vs. After":
+                st.caption(
+                    "Click an individual player point to view their profile."
+                )
+
+                render_linked_chart(
+                    fig,
+                    key=f"metrics_player_profile_{position}"
+                )
+            else:
+                st.plotly_chart(
+                    fig,
+                    width="stretch",
+                    key=f"chart_{position}"
+                )
         else:
             st.info("No players match the selected filters.")
-
 def player_profile_link(player_id, player_name):
     """Create a player profile link without changing text styling."""
 
@@ -1504,10 +1530,10 @@ def player_profiles():
     st.write(""" This choropleth map visualizes NCAA transfer activity by player home state from 2021 to 2025. The color intensity represents the total number of transfers originating from each state. 
 Hover over a state to see detailed metrics, including:
 - **Total Transfers**: The total number of players transferring from the state.
-- **NP → P Transfers**: Transfers from non-Power 5 to Power 5 schools.
-- **P → NP Transfers**: Transfers from Power 5 to non-Power 5 schools.
-- **P → P Transfers**: Transfers between Power 5 schools.
-- **Avg Adj. PPA Change**: The average change in adjusted PPA (Points Per Attempt) for players transferring from the state.
+- **NP → P Transfers**: Transfers from non-Power 4 to Power 4 schools.
+- **P → NP Transfers**: Transfers from Power 4 to non-Power 4 schools.
+- **P → P Transfers**: Transfers between Power 4 schools.
+- **Avg Adj. PPA Change**: The average change in adjusted PPA (Projected Points Added ) for players transferring from the state.
 - **Top Position**: The most common position of transferring players from the state.
 """)
 
@@ -1651,8 +1677,8 @@ page = st.navigation(
     [
         st.Page(metrics_page, title="Metrics", url_path="metrics", default=True),
         st.Page(index_page, title="Index", url_path="index"),
-        st.Page(glossary_page, title="Glossary", url_path="glossary"),
         PLAYER_PROFILES_PAGE,
+        st.Page(glossary_page, title="Glossary", url_path="glossary")
 
     ],
     position="top",
