@@ -333,39 +333,6 @@ def improvement_chart(data, stat, stat_name):
 
     return fig
 
-def transfer_leaderboard(data, stat):
-    """Find the biggest improvements and declines after transferring."""
-
-    leaderboard = data.copy()
-
-    before_col = f"{stat}_before"
-
-    # Only include players with valid before-and-after data
-    leaderboard = leaderboard.dropna(
-        subset=[stat, before_col]
-    ).copy()
-
-    # Calculate performance change
-    leaderboard["Change"] = (
-        leaderboard[stat] - leaderboard[before_col]
-    )
-
-    # Only include players whose performance improved
-    most_improved = (
-        leaderboard[leaderboard["Change"] > 0]
-        .sort_values("Change", ascending=False)
-        .head(10)
-    )
-
-    # Only include players whose performance declined
-    biggest_declines = (
-        leaderboard[leaderboard["Change"] < 0]
-        .sort_values("Change", ascending=True)
-        .head(10)
-    )
-
-    return most_improved, biggest_declines
-
 def apply_workload_requirements(data):
     """Keep players with enough opportunities in both seasons."""
 
@@ -755,6 +722,25 @@ def render_leaderboard(filtered):
                 )
                 st.switch_page(PLAYER_PROFILES_PAGE)
 
+        # blurb for context about player changes
+        st.markdown(
+            """
+            <div style="
+                background-color: black;
+                border: 1px solid dimgray;
+                border-radius: 12px;
+                color: gray;
+                font-size: 14px;
+                padding: 14px 20px;
+                margin: 14px 0 6px 0;
+            ">
+                Changes can reflect injuries, role, or scheme, and are not an
+                evaluation of the player.
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
     st.divider()
 
     eligible_players = len(leaderboard_data)
@@ -788,153 +774,6 @@ def render_leaderboard(filtered):
         st.caption(
             "These are provisional analytical thresholds, "
             "not official NCAA eligibility standards."
-        )
-    # Calculate the rankings using the selected position and statistic
-    most_improved, biggest_declines = transfer_leaderboard(
-        leaderboard_data, leaderboard_stat
-    )
-
-    # Switch between improvements and declines
-    leaderboard_view = st.radio(
-        "Leaderboard",
-        ["Most Improved", "Biggest Declines"],
-        horizontal=True,
-        key="leaderboard_view"
-    )
-
-    if leaderboard_view == "Most Improved":
-        results = most_improved
-    else:
-        results = biggest_declines
-
-        # Featured player
-    if not results.empty:
-        top_player = results.iloc[0]
-
-        if leaderboard_view == "Most Improved":
-            featured_title = "TOP IMPROVEMENT"
-            featured_color = "#4ADE80"
-            featured_background = "#17271F"
-            featured_border = "#285A3B"
-        else:
-            featured_title = "BIGGEST DECLINE"
-            featured_color = "#F87171"
-            featured_background = "#2B1B20"
-            featured_border = "#6B3038"
-
-        top_change = top_player["Change"]
-
-        st.markdown(
-            f"""
-            <div style="
-                background-color: {featured_background};
-                border: 1px solid {featured_border};
-                border-radius: 12px;
-                padding: 20px 24px;
-                margin: 14px 0 22px 0;
-            ">
-                <div style="
-                    color: {featured_color};
-                    font-size: 12px;
-                    font-weight: 700;
-                    letter-spacing: 1.5px;
-                    margin-bottom: 12px;
-                ">
-                    🏆 {featured_title}
-                </div>
-                <div style="
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    gap: 16px;
-                    flex-wrap: wrap;
-                ">
-                    <div>
-                        <div style="
-                            color: #F8FAFC;
-                            font-size: 24px;
-                            font-weight: 700;
-                        ">
-                            {player_profile_link(top_player["id"], top_player["name"])}
-                        </div>
-                        <div style="
-                            color: #B5C7BB;
-                            font-size: 14px;
-                            margin-top: 6px;
-                        ">
-                            {top_player["prev_team"]} → {top_player["team"]}
-                        </div>
-                    </div>
-                    <div style="
-                        color: {featured_color};
-                        font-size: 30px;
-                        font-weight: 700;
-                    ">
-                        {top_change:+.3f}
-                    </div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    if results.empty:
-        st.info("No players match the selected filters.")
-    else:
-        # Top 10 performance change chart
-        
-        # Keep the leaderboard ranking order
-        chart_data = results.copy()
-
-        # Add ranking numbers to player names
-        chart_data["Ranked Player"] = [
-            f"{i}. {name}"
-            for i, name in enumerate(chart_data["name"], start=1)
-        ]
-
-        # Reverse only for Plotly so #1 appears at the top
-        chart_data = chart_data.iloc[::-1]
-        bar_color = (
-            "#4ADE80"
-            if leaderboard_view == "Most Improved"
-            else "#F87171"
-        )
-
-        fig = go.Figure()
-
-        fig.add_trace(go.Bar(
-            x=chart_data["Change"],
-            y=chart_data["Ranked Player"],
-            customdata=chart_data[["id"]].astype(str).to_numpy(),
-            orientation="h",
-            marker_color=bar_color,
-            text=chart_data["Change"].apply(
-                lambda x: f"{x:+.{decimals}f}"
-            ),
-            textposition="outside",
-            cliponaxis=False,
-            hovertemplate=(
-                "%{y}<br>"
-                "Performance Change: %{x:+.3f}"
-                "<extra></extra>"
-            )
-        ))
-
-        fig.update_layout(
-            title="Top 10 Performance Changes",
-            template="plotly_dark",
-            height=450,
-            margin=dict(l=10, r=75, t=55, b=30),
-            xaxis_title="Change",
-            yaxis_title=None,
-            showlegend=False,
-        )
-
-        fig.update_layout(clickmode="event+select")
-
-        render_linked_chart(
-            fig,
-            key="top_10_player_profile_chart"
         )
 
     st.divider()
